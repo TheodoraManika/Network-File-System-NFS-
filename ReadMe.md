@@ -1,122 +1,82 @@
-# **NFS (Δίκτυο Συστήματος Αρχείων)**
+# NFS: Network File Synchronization System
 
-## Περιγραφή
-Το **NFS** είναι ένα κατανεμημένο σύστημα συγχρονισμού αρχείων δικτύου που επιτρέπει μεταφορά αρχείων σε πραγματικό χρόνο μεταξύ απομακρυσμένων hosts. Το σύστημα αποτελείται από:
+## Description
 
-- `nfs_manager`: Κύριο πρόγραμμα διαχείρισης που συντονίζει τον συγχρονισμό αρχείων
-- `nfs_console`: Διεπαφή χρήστη για αποστολή εντολών στον manager
-- `nfs_client`: Υπηρεσία client που χειρίζεται λειτουργίες αρχείων σε απομακρυσμένους hosts
+**NFS** is a distributed file-synchronization system that transfers files in real time between remote hosts over TCP. It has three programs:
 
-## Δομή Έργου
+- `nfs_manager`: the main manager, which coordinates file synchronization
+- `nfs_console`: a user interface for sending commands to the manager
+- `nfs_client`: a client service that handles file operations on remote hosts
+
+## Project structure
+
 ```
 hw2-TheodoraManika/
-├── bin/                # Μεταγλωττισμένα εκτελέσιμα
-├── includes/           # Αρχεία κεφαλίδων (υπάρχουν και άλλα βοηθητικά)
-│   ├── manager.h
-│   ├── console.h
-│   └── client.h
-├── modules/            # Υλοποιήσεις βασικής λειτουργικότητας (υπάρχουν και άλλα βοηθητικά)
-│   ├── manager.c
-│   ├── client.c
-│   ├── console.c
-├── src/                # Κύρια σημεία εισόδου
-│   ├── nfs_manager.c
-│   ├── nfs_console.c
-│   └── nfs_client.c
-├── scripts/            # Βοηθητικά scripts
-│   ├── start_services.sh
-│   └── stop_services.sh
-├── test/               # Δοκιμαστικές ρυθμίσεις και κατάλογοι
-│   ├── config
-│   ├── source1/
-│   └── source2/
-│   ├── source3/
-│   └── source4/
-├── logs/               # Αρχεία καταγραφής και αναγνωριστικά διεργασιών
-├── Makefile           # Οδηγίες μεταγλώττισης και εκτέλεσης
-└── README.md          # Τεκμηρίωση έργου
+├── bin/                # compiled executables
+├── includes/           # headers (manager.h, console.h, client.h and helpers)
+├── modules/            # core implementations (manager.c, client.c, console.c and helpers)
+├── src/                # entry points (nfs_manager.c, nfs_console.c, nfs_client.c)
+├── scripts/            # start_services.sh, stop_services.sh
+├── test/               # test config and source directories
+├── logs/               # log files and process IDs
+├── Makefile
+└── README.md
 ```
 
-## Χρήση
+## Features
 
-Το Makefile αυτοματοποιεί τη διαδικασία μεταγλώττισης και εκτέλεσης για το NFS. Περιλαμβάνει τους παρακάτω στόχους:
+### Networking
+- **TCP socket programming** for reliable manager-client communication
+- **Multiple hosts:** synchronizes files across different network hosts
+- **Connection handling:** serves several clients at the same time
 
-### `all`
-Μεταγλωττίζει όλα τα εκτελέσιμα αρχεία (`nfs_manager`, `nfs_console`, και `nfs_client`) και διασφαλίζει ότι υπάρχει ο κατάλογος `bin/`.
+### File operations
+- `LIST`: list files in remote directories
+- `PULL`: fetch files from source hosts
+- `PUSH`: send files to destination hosts
+- **Chunked transfer:** large files are sent in buffered pieces
 
-### `run_manager`
-Εκτελεί το `nfs_manager` με προεπιλεγμένες παραμέτρους (αρχείο καταγραφής, αρχείο ρυθμίσεων, αριθμός workers, θύρα και μέγεθος buffer).
+### Concurrency and performance
+- **Multithreading:** worker threads process tasks in parallel
+- **Queue management:** tasks wait in a queue when the worker limit is reached
+- **Non-blocking network operations** with timeouts
 
-### `run_console`
-Εκτελεί το `nfs_console` με προεπιλεγμένες παραμέτρους για σύνδεση με τον manager.
+## Makefile targets
 
-### `start_services`
-Ξεκινά τις υπηρεσίες client στο παρασκήνιο σε διαφορετικές θύρες (8000 και 8080) όπως ορίζεται στο αρχείο ρυθμίσεων.
+| Target | What it does |
+|---|---|
+| `all` | Build `nfs_manager`, `nfs_console` and `nfs_client`, creating `bin/` if needed |
+| `run_manager` | Run the manager with default parameters (log file, config file, number of workers, port, buffer size) |
+| `run_console` | Run the console with default parameters to connect to the manager |
+| `start_services` | Start client services in the background on ports 8000 and 8080, as defined in the config |
+| `stop_services` | Stop all running client services and clean up process-ID files |
+| `clean` | Remove `bin/`, log files, process-ID files, test files in source directories and backup files |
+| `test_full_manager` | Start services, run the manager, then stop services |
+| `run_valgrind_manager` / `run_valgrind_console` | Run with Valgrind to detect memory leaks |
 
-### `stop_services`
-Σταματά όλες τις εκτελούμενες υπηρεσίες client και καθαρίζει τα αρχεία αναγνωριστικών διεργασιών.
+## Running
 
-### `clean`
-Καθαρίζει τα αρχεία μεταγλώττισης, αρχεία καταγραφής και προσωρινά αρχεία διαγράφοντας:
-- Τον κατάλογο `bin/`
-- Αρχεία καταγραφής (`*.log`)
-- Αρχεία αναγνωριστικών διεργασιών στον κατάλογο `logs/`
-- Δοκιμαστικά αρχεία στους καταλόγους πηγών
-- Αρχεία αντιγράφων ασφαλείας (`*~`)
-
-### `test_full_manager`
-Εκτελεί μια πλήρη δοκιμαστική ακολουθία: ξεκινά υπηρεσίες, εκτελεί τον manager και σταματά υπηρεσίες.
-
-### Υποστήριξη Valgrind
-- `run_valgrind_manager`: Εκτελεί τον manager με ανίχνευση διαρροών μνήμης
-- `run_valgrind_console`: Εκτελεί την κονσόλα με ανίχνευση διαρροών μνήμης
-
-## Βασικά Χαρακτηριστικά
-
-### Δικτυακή Επικοινωνία
-- **Προγραμματισμός TCP Sockets**: Αξιόπιστη δικτυακή επικοινωνία μεταξύ manager και clients
-- **Υποστήριξη πολλαπλών hosts**: Συγχρονίζει αρχεία μεταξύ διαφορετικών hosts δικτύου
-- **Διαχείριση συνδέσεων**: Χειρίζεται πολλαπλές ταυτόχρονες συνδέσεις clients
-
-### Λειτουργίες Αρχείων
-- **Εντολή LIST**: Λίστα αρχείων σε απομακρυσμένους καταλόγους
-- **Εντολή PULL**: Λήψη αρχείων από hosts πηγής
-- **Εντολή PUSH**: Αποστολή αρχείων σε hosts προορισμού
-- **Τμηματική μεταφορά**: Χειρίζεται μεγάλα αρχεία με buffer
-
-### Ταυτοχρονισμός και Απόδοση
-- **Πολυνηματικότητα**: Worker threads επεξεργάζονται εργασίες παράλληλα
-- **Διαχείριση ουράς**: Ουρά εργασιών όταν φτάσει το όριο workers
-- **Ασύγχρονες λειτουργίες**: Μη μπλοκαριστικές λειτουργίες δικτύου με χρονικό όριο
-
-## Εκτέλεση
-
-1. **Μεταγλώττιση έργου**:
+1. Build:
    ```bash
    make all
    ```
-
-2. **Εκκίνηση υπηρεσιών client**:
+2. Start the client services:
    ```bash
    make start_services
    ```
-
-3. **Εκτέλεση manager**:
+3. Run the manager:
    ```bash
    make run_manager
    ```
-
-4. **Εκτέλεση κονσόλας** (σε άλλο terminal):
+4. Run the console in another terminal:
    ```bash
    make run_console
    ```
-
-5. **Δοκιμή συγχρονισμού αρχείων** (εντολή στην κονσόλα):
+5. Test synchronization with this console command:
    ```
    add test/source3@127.0.0.1:8000 test/source4@127.0.0.1:8080
    ```
-
-6. **Διακοπή υπηρεσιών**:
+6. Stop the services:
    ```bash
    make stop_services
    ```
